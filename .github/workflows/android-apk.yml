@@ -2,7 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -16,16 +17,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project
+      - name: Extract Android project v5
+        shell: bash
         run: |
-          set -e
-          test -f JiaqiJielv-Android-Project-v5.zip
-          mkdir -p /tmp/jjl
-          unzip -q JiaqiJielv-Android-Project-v5.zip -d /tmp/jjl
-          test -f /tmp/jjl/JiaqiJielv/app/build.gradle.kts
-          cp -a /tmp/jjl/JiaqiJielv/. .
+          set -euo pipefail
 
-      - name: Set up JDK
+          ZIP_FILE="JiaqiJielv-Android-Project-v5.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::找不到 $ZIP_FILE，请确认它已经上传到仓库根目录。"
+            exit 1
+          fi
+
+          mkdir -p /tmp/jjl
+          unzip -q "$ZIP_FILE" -d /tmp/jjl
+
+          PROJECT_DIR=$(find /tmp/jjl -type f -path '*/app/build.gradle.kts' \
+            -print -quit | sed 's#/app/build.gradle.kts##')
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "::error::压缩包中找不到 app/build.gradle.kts"
+            find /tmp/jjl -maxdepth 4 -type f
+            exit 1
+          fi
+
+          echo "项目目录：$PROJECT_DIR"
+          cp -a "$PROJECT_DIR"/. .
+
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,17 +58,31 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses || true
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Verify project files
+        run: |
+          echo "检查项目文件..."
+          ls -la
+          ls -la app
+          echo "Gradle:"
+          gradle --version
+
       - name: Build APK
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: |
+          gradle --no-daemon --stacktrace --info assembleDebug
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: JiaqiJielv-debug-apk
