@@ -16,13 +16,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract Android project
+        run: |
+          set -e
+
+          mkdir -p "$RUNNER_TEMP/android-project"
+
+          unzip -q JiaqiJielv-Android-Project-v5.zip \
+            -d "$RUNNER_TEMP/android-project"
+
+          PROJECT_FILE=$(find "$RUNNER_TEMP/android-project" \
+            -type f -name settings.gradle.kts | head -n 1)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: settings.gradle.kts not found in ZIP"
+            find "$RUNNER_TEMP/android-project" -maxdepth 4 -type f
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+
+          echo "Android project found at: $PROJECT_DIR"
+
+          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
+
       - name: Verify project files
         run: |
-          echo "Checking Android project..."
-          ls -la
+          set -e
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
-          echo "Project files found."
+          echo "Android project verified."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -35,7 +58,9 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
