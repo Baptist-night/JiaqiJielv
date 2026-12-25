@@ -2,6 +2,10 @@
 
 本项目是可在 Android Studio 中打开并构建的原生 Android 应用源码，最低支持 Android 8.0（API 26）。应用默认离线保存日程和打卡记录，不需要注册账号。
 
+## 下载安装
+
+正式版 APK 发布在 [GitHub Releases](https://github.com/Baptist-night/JiaqiJielv/releases)，下载最新版 `JiaqiJielv-*.apk` 后在 Android 设备上安装即可。正式版使用统一发布签名，后续版本可直接覆盖升级。源码以 MIT 许可证开源，见 `LICENSE`。
+
 ## 本版功能
 
 ### 假期计划与日程
@@ -65,10 +69,10 @@
 - 新增数据备份导出与导入。
 
 ## 当前验证状态
-1.1.1 已做静态检查和 Kotlin 语法解析；APK 编译由 GitHub Actions 在推送到 `main` 后验证。真机行为仍建议在平板上实际使用确认。
+1.2.0 起使用统一发布签名构建正式版 APK；编译由 GitHub Actions 在推送到 `main` 后验证，打 `v*` 标签时自动发布到 GitHub Releases。真机行为仍建议在平板上实际使用确认。
 
 ## 手机端云端构建 APK（无需电脑）
 
-项目已附带 GitHub Actions 工作流：`.github/workflows/android-apk.yml`。源码直接位于仓库根目录，推送到 `main` 后，GitHub Actions 会在云端安装 JDK、Android SDK 和 Gradle 并构建 APK。构建完成后，在仓库的 Actions 页面打开最新一次 `Build Android APK` 运行记录，在 Artifacts 中下载 `JiaqiJielv-debug-apk`。
+项目已附带 GitHub Actions 工作流：`.github/workflows/android-apk.yml`。源码直接位于仓库根目录，推送到 `main` 后，GitHub Actions 会在云端安装 JDK、Android SDK 和 Gradle，用发布签名构建正式版 APK；推送 `v*` 版本标签时，APK 会自动发布到 GitHub Releases 供下载。发布密钥只保存在 GitHub Actions Secrets 中，不在仓库里。
 
 此流程不需要在手机上安装 Android Studio、SDK 或 Gradle。GitHub Free 个人账号有每月免费的 Actions 用量和 Codespaces 用量，具体额度及限制以 GitHub 账户页面为准。不要为本项目添加付款方式或提高支出限额；如果免费额度用完，等待额度重置即可。
