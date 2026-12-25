@@ -1,36 +1,74 @@
-#JiaqiJielv 假期节律
+# 假期节律（Android 原生项目）
 
-一款基于 Kotlin 和 Jetpack Compose 开发的 Android 假期日程管理应用。
+本项目是可在 Android Studio 中打开并构建的原生 Android 应用源码，最低支持 Android 8.0（API 26）。应用默认离线保存日程和打卡记录，不需要注册账号。
 
-核心功能
+## 本版功能
 
-- 假期计划创建与日期管理
-- 每日日程安排和任务管理
-- 自定义任务分类、颜色和时间
-- 日程拖动排序与批量复制
-- 每日任务完成打卡
-- 实际学习时长记录
-- 每周学习统计和进度分析
-- Android 屏幕使用时间统计
-- AI 每日和每周总结
-- 桌面小组件
-- 任务通知提醒
-- 关联应用快捷启动
-- 本地数据存储
+### 假期计划与日程
+- 首次启动四步引导，可跳过；设置假期名称、开始日期和结束日期。
+- 内置每日模板：07:00 起床、晨间运动 30 分钟、早餐 30 分钟、学习 3 段、多邻国 15 分钟、午餐与休息 1 小时、游戏 1 小时、晚餐 1 小时、21:00 睡觉；刷视频项目默认关闭，可自行启用。
+- 新增、编辑、删除任务；设置名称、时间、分类、颜色、统计方式和启用状态。
+- 一周日期选择与每日进度概览；可查看某一天的任务列表。
+- 支持上移、下移和拖动任务排序；检测任务时间重叠。
+- 将当前日期日程批量复制到指定起止日期，覆盖目标日期原安排前会在对话框明确提示。
+- 每日任务完成打卡；记录实际时长和备注。
 
-技术栈
+### 统计与屏幕使用情况
+- 周完成任务数、记录时长、学习时长、运动时长和每日进度。
+- 读取 Android 系统提供的最近 24 小时应用前台使用时长。首次使用需在系统设置中手动授予“使用情况访问权限”；不同品牌系统的统计口径可能不同。
+- 不读取电池使用统计。
 
-- Kotlin
-- Jetpack Compose
-- Android SDK
-- Gradle
+### AI 总结
+- 生成每日或每周数据摘要，通过 Android 系统分享面板交给用户自己选择的 AI 应用。
+- 可粘贴并保存 AI 短评和关键词。
+- 不提供 AI 账号登录，不采集或保存密码、API Key；不会自动向第三方发送数据。
 
-隐私
+### 小组件、提醒与应用快捷启动
+- 桌面小组件显示今日完成进度和下一项任务，点击可打开应用。
+- 可在设置中开启任务开始提醒；Android 13 及以上需要允许通知。重启设备后会重新安排提醒。
+- 编辑任务时可从已安装应用列表中选择关联应用；任务卡片会显示快捷启动按钮。
 
-- 不收集 AI 账号密码
-- 不要求提供 API Key
-- 用户数据优先保存在本地
+## 构建环境
+- Android Studio（建议最新稳定版）
+- JDK 17（Android Studio 自带 JBR 17 通常可用）
+- Android SDK Platform 35
+- Android SDK Build-Tools（通过 SDK Manager 安装）
+- Gradle 8.9（项目脚本会在 Windows 一键构建时自动下载）
 
-项目状态
+## 最简单的 APK 打包方法（Windows）
+1. 在电脑安装 Android Studio。
+2. 克隆或下载本仓库。
+3. Android Studio -> Open，选择仓库根目录。
+4. 等待 Gradle Sync 完成；首次构建需要网络下载 Gradle 和 Android 依赖。
+5. 双击项目根目录的 `build-apk.bat`；或者在 Android Studio 选择 Build -> Build Bundle(s) / APK(s) -> Build APK(s)。
+6. APK 输出位置：`app/build/outputs/apk/debug/app-debug.apk`。
+7. 将 APK 传到 Android 平板安装。首次侧载时按系统提示允许该来源安装应用。
 
-开发中，正在配置 GitHub Actions 云端 APK 自动构建。 JiaqiJielv
+`build-apk.bat` 会优先使用 Android Studio 自带 JDK，检查 Android SDK Platform 35，写入 `local.properties`，下载 Gradle 8.9 并执行 `assembleDebug`。若 SDK 不在默认目录，请设置 `ANDROID_HOME` 环境变量。
+
+## 权限说明
+- 屏幕使用情况：用户主动进入系统“使用情况访问权限”设置页授权。
+- 通知：用户开启任务提醒时，Android 13 及以上会请求通知权限。
+- 不申请电池统计权限，不声明 INTERNET 权限。
+
+## 数据与隐私
+- 日程、设置、打卡和点评保存在应用本地 SharedPreferences。
+- `android:allowBackup="false"`，应用关闭 Android 自动备份。
+- AI 分享仅在用户主动点击分享按钮后，通过系统分享面板交给所选应用。
+- 设置中可导出完整数据备份文本，并可粘贴备份文本覆盖导入；导出和导入都由用户主动操作。
+
+## 1.1.1 修复
+- 默认任务使用固定 ID 并在首次读取时保存，避免打卡记录与默认任务对不上。
+- 切换到「今日」页时回到当天日期；每日与每周 AI 点评分开保存。
+- 任务编辑校验结束时间不能早于开始时间，并显示具体错误。
+- 统计与小组件只计算仍存在且已启用的任务，小组件的下一项会跳过已完成任务。
+- 新增数据备份导出与导入。
+
+## 当前验证状态
+1.1.1 已做静态检查和 Kotlin 语法解析；APK 编译由 GitHub Actions 在推送到 `main` 后验证。真机行为仍建议在平板上实际使用确认。
+
+## 手机端云端构建 APK（无需电脑）
+
+项目已附带 GitHub Actions 工作流：`.github/workflows/android-apk.yml`。源码直接位于仓库根目录，推送到 `main` 后，GitHub Actions 会在云端安装 JDK、Android SDK 和 Gradle 并构建 APK。构建完成后，在仓库的 Actions 页面打开最新一次 `Build Android APK` 运行记录，在 Artifacts 中下载 `JiaqiJielv-debug-apk`。
+
+此流程不需要在手机上安装 Android Studio、SDK 或 Gradle。GitHub Free 个人账号有每月免费的 Actions 用量和 Codespaces 用量，具体额度及限制以 GitHub 账户页面为准。不要为本项目添加付款方式或提高支出限额；如果免费额度用完，等待额度重置即可。

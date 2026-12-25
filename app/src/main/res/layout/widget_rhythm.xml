@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp" android:background="#F4F6FB">
+    <TextView android:id="@+id/widget_date" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="今日计划" android:textColor="#627FE0" android:textSize="13sp" android:textStyle="bold" />
+    <TextView android:id="@+id/widget_progress" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="已完成 0 / 0 项" android:textColor="#20283A" android:textSize="20sp" android:textStyle="bold" />
+    <TextView android:id="@+id/widget_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="下一项" android:textColor="#7C879B" android:textSize="13sp" />
+</LinearLayout>
