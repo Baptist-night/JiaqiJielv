@@ -124,15 +124,29 @@ class Store(context: Context) {
     }
     fun saveTasks(tasks: List<Task>) { prefs.edit().putString("tasks", encodeTasks(tasks)).apply() }
     fun tasksFor(date: LocalDate): MutableList<Task> {
+        // Priority: per-day override > weekday template > default tasks.
         val raw = prefs.getString("day_" + date.toString(), null)
-        return if (raw != null) try { decodeTasks(raw) } catch (_: Exception) { tasks() } else tasks()
+        if (raw != null) return try { decodeTasks(raw) } catch (_: Exception) { tasks() }
+        return weekTemplate(date.dayOfWeek.value) ?: tasks()
     }
     fun saveTasksFor(date: LocalDate, tasks: List<Task>) {
         prefs.edit().putString("day_" + date.toString(), encodeTasks(tasks)).apply()
     }
+    // Weekday templates, keyed week_1 (Monday) .. week_7 (Sunday).
+    fun weekTemplate(dayOfWeek: Int): MutableList<Task>? {
+        val raw = prefs.getString("week_" + dayOfWeek, null) ?: return null
+        return try { decodeTasks(raw) } catch (_: Exception) { null }
+    }
+    fun saveWeekTemplate(dayOfWeek: Int, tasks: List<Task>) {
+        prefs.edit().putString("week_" + dayOfWeek, encodeTasks(tasks)).apply()
+    }
+    fun clearWeekTemplate(dayOfWeek: Int) {
+        prefs.edit().remove("week_" + dayOfWeek).apply()
+    }
+    fun hasWeekTemplate(dayOfWeek: Int) = prefs.contains("week_" + dayOfWeek)
     fun resetAllSchedules() {
         val edit = prefs.edit().putString("tasks", encodeTasks(defaults()))
-        prefs.all.keys.filter { it.startsWith("day_") }.forEach { edit.remove(it) }
+        prefs.all.keys.filter { it.startsWith("day_") || it.startsWith("week_") }.forEach { edit.remove(it) }
         edit.apply()
     }
     fun applyTasksToRange(tasks: List<Task>, from: LocalDate, to: LocalDate) {
@@ -171,7 +185,7 @@ class Store(context: Context) {
             while (keys.hasNext()) {
                 val key = keys.next()
                 if (key == "alarm_ids") continue
-                if (key !in allowedKeys && !key.startsWith("day_") && !key.startsWith("review_")) return false
+                if (key !in allowedKeys && !key.startsWith("day_") && !key.startsWith("week_") && !key.startsWith("review_")) return false
                 when (val value = data.get(key)) {
                     is String -> edit.putString(key, value)
                     is Boolean -> edit.putBoolean(key, value)
@@ -244,6 +258,7 @@ fun RhythmApp(store: Store) {
     var showRecord by remember { mutableStateOf<Task?>(null) }
     var weekOffset by remember { mutableIntStateOf(0) }
     var showApplyRange by remember { mutableStateOf(false) }
+    var showWeekTemplates by remember { mutableStateOf(false) }
 
     fun persistTasks(list: List<Task>) {
         tasks = list.toMutableList(); store.saveTasksFor(selectedDate, tasks)
@@ -351,6 +366,7 @@ fun RhythmApp(store: Store) {
                                 }
                             },
                             onApplyRange = { showApplyRange = true },
+                            onWeekTemplates = { showWeekTemplates = true },
                             onDefaultTemplate = { persistTasks(Store.defaults()) }
                         )
                         2 -> StatsScreen(tasks, logs, selectedDate, store)
@@ -394,6 +410,10 @@ fun RhythmApp(store: Store) {
     })
     if (showApplyRange) ApplyRangeDialog(selectedDate, onDismiss = { showApplyRange = false }, onApply = { from, to ->
         store.applyTasksToRange(tasks, from, to); showApplyRange = false
+    })
+    if (showWeekTemplates) WeekTemplateDialog(store, onClose = { showWeekTemplates = false }, onChanged = {
+        tasks = store.tasksFor(selectedDate)
+        ReminderScheduler.schedule(context, store); RhythmWidget.updateAll(context, store)
     })
 }
 
@@ -542,7 +562,8 @@ fun ScheduleScreen(
     tasks: List<Task>, selected: LocalDate, weekOffset: Int,
     onDate: (LocalDate) -> Unit, onWeek: (Int) -> Unit, onEdit: (Task) -> Unit,
     daySummary: (LocalDate) -> Pair<Int, Int>,
-    onMove: (Task, Int) -> Unit, onApplyRange: () -> Unit, onDefaultTemplate: () -> Unit
+    onMove: (Task, Int) -> Unit, onApplyRange: () -> Unit, onWeekTemplates: () -> Unit,
+    onDefaultTemplate: () -> Unit
 ) {
     val monday = selected.with(java.time.DayOfWeek.MONDAY).plusWeeks(weekOffset.toLong())
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -585,6 +606,7 @@ fun ScheduleScreen(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("当天安排", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
+            TextButton(onClick = onWeekTemplates) { Text("周模板") }
             TextButton(onClick = onDefaultTemplate) { Text("默认模板") }
             TextButton(onClick = onApplyRange) { Text("批量复制") }
         }
@@ -1026,5 +1048,113 @@ fun PlanSettings(store: Store, onClose: () -> Unit, onReset: () -> Unit, onImpor
             }
         }) { Text("覆盖导入") } },
         dismissButton = { TextButton(onClick = { showImport = false }) { Text("取消") } }
+    )
+}
+
+@Composable
+fun WeekTemplateDialog(store: Store, onClose: () -> Unit, onChanged: () -> Unit) {
+    var dayOfWeek by remember { mutableIntStateOf(LocalDate.now().dayOfWeek.value) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var templateTasks by remember(dayOfWeek, refresh) {
+        mutableStateOf(store.weekTemplate(dayOfWeek) ?: store.tasks())
+    }
+    var editing by remember { mutableStateOf<Task?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    val dayNames = listOf("一", "二", "三", "四", "五", "六", "日")
+
+    fun persist(list: List<Task>) {
+        templateTasks = list.toMutableList()
+        store.saveWeekTemplate(dayOfWeek, templateTasks)
+        refresh++
+        onChanged()
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("周模板") },
+        text = {
+            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                Text("为每个星期设置一套安排，到那天自动套用。某一天单独改过的话，以那天的安排为准；没设模板的星期用默认安排。",
+                    color = muted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..7).forEach { day ->
+                        FilterChip(
+                            selected = dayOfWeek == day,
+                            onClick = { dayOfWeek = day },
+                            label = { Text("周" + dayNames[day - 1] + if (store.hasWeekTemplate(day)) " ●" else "") }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (store.hasWeekTemplate(dayOfWeek)) "周${dayNames[dayOfWeek - 1]}已设模板，下方修改会立即保存。"
+                    else "周${dayNames[dayOfWeek - 1]}还没设模板，下方是默认安排，改动后即成为该星期的模板。",
+                    color = muted, fontSize = 12.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                templateTasks.forEach { t ->
+                    Card(
+                        onClick = { editing = t; showEditor = true },
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(t.start, fontWeight = FontWeight.Bold, color = Color(0xFF627FE0),
+                                modifier = Modifier.width(52.dp))
+                            Box(Modifier.width(4.dp).height(34.dp).clip(CircleShape)
+                                .background(palette[t.color % palette.size]))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title + if (t.enabled) "" else "（未启用）", fontWeight = FontWeight.SemiBold,
+                                    color = if (t.enabled) ink else muted)
+                                Text(if (t.start == t.end) t.kind else "${t.end} · ${t.kind}",
+                                    fontSize = 12.sp, color = muted)
+                            }
+                            IconButton(onClick = {
+                                val list = templateTasks.toMutableList()
+                                val index = list.indexOfFirst { it.id == t.id }
+                                if (index > 0) { val item = list.removeAt(index); list.add(index - 1, item); persist(list) }
+                            }) { Icon(Icons.Default.KeyboardArrowUp, "上移", tint = muted) }
+                            IconButton(onClick = {
+                                val list = templateTasks.toMutableList()
+                                val index = list.indexOfFirst { it.id == t.id }
+                                if (index >= 0 && index < list.lastIndex) {
+                                    val item = list.removeAt(index); list.add(index + 1, item); persist(list)
+                                }
+                            }) { Icon(Icons.Default.KeyboardArrowDown, "下移", tint = muted) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { editing = null; showEditor = true }) { Text("新增项目") }
+                    if (store.hasWeekTemplate(dayOfWeek)) {
+                        TextButton(onClick = {
+                            store.clearWeekTemplate(dayOfWeek)
+                            refresh++
+                            onChanged()
+                        }) { Text("清除该星期模板", color = Color.Red) }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onClose) { Text("完成") } }
+    )
+    if (showEditor) TaskEditor(
+        initial = editing,
+        onDismiss = { showEditor = false },
+        onSave = { task ->
+            val list = templateTasks.toMutableList()
+            if (editing == null) list.add(task) else {
+                val index = list.indexOfFirst { it.id == editing!!.id }
+                if (index >= 0) list[index] = task.copy(id = editing!!.id)
+            }
+            persist(list); showEditor = false
+        },
+        onDelete = {
+            if (editing != null) persist(templateTasks.filterNot { it.id == editing!!.id })
+            showEditor = false
+        }
     )
 }
