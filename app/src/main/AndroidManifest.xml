@@ -8,7 +8,7 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="假期节律"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="unspecified">
@@ -26,9 +26,13 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
-        <receiver android:name=".RhythmWidget" android:exported="true">
+        <receiver android:name=".RhythmWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/rhythm_widget_info" />
+        </receiver>
+        <receiver android:name=".RhythmWidgetCompact" android:exported="true" android:label="@string/widget_compact_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/rhythm_widget_compact_info" />
         </receiver>
     </application>
 </manifest>

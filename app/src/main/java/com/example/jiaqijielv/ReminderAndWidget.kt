@@ -112,6 +112,7 @@ class RhythmWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, RhythmWidget::class.java)
             update(context, manager, manager.getAppWidgetIds(component), store)
+            RhythmWidgetCompact.updateAll(context, store)
         }
         private fun update(context: Context, manager: AppWidgetManager, ids: IntArray, store: Store) {
             val date = LocalDate.now()
@@ -131,6 +132,41 @@ class RhythmWidget : AppWidgetProvider() {
                 val open = PendingIntent.getActivity(context, 71, Intent(context, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 views.setOnClickPendingIntent(R.id.widget_root, open)
+                manager.updateAppWidget(id, views)
+            }
+        }
+    }
+}
+
+/** Compact variant: progress count + next task only. */
+class RhythmWidgetCompact : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        update(context, manager, ids, Store(context))
+    }
+    companion object {
+        fun updateAll(context: Context, store: Store) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, RhythmWidgetCompact::class.java)
+            update(context, manager, manager.getAppWidgetIds(component), store)
+        }
+        private fun update(context: Context, manager: AppWidgetManager, ids: IntArray, store: Store) {
+            val date = LocalDate.now()
+            val tasks = store.tasksFor(date).filter { it.enabled }.sortedBy { it.start }
+            val logs = store.logs().filter { it.date == date.toString() }
+            val done = tasks.count { task -> logs.any { it.taskId == task.id && it.done } }
+            val doneIds = logs.filter { it.done }.map { it.taskId }.toSet()
+            val next = tasks.firstOrNull { task ->
+                val time = runCatching { LocalTime.parse(task.start) }.getOrNull()
+                task.id !in doneIds && time != null && time.isAfter(LocalTime.now())
+            }
+            ids.forEach { id ->
+                val views = RemoteViews(context.packageName, R.layout.widget_rhythm_compact)
+                views.setTextViewText(R.id.widget_compact_progress, "$done/${tasks.size}")
+                views.setTextViewText(R.id.widget_compact_next,
+                    next?.let { "${it.start} ${it.title}" } ?: "今日已完成")
+                val open = PendingIntent.getActivity(context, 72, Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                views.setOnClickPendingIntent(R.id.widget_compact_root, open)
                 manager.updateAppWidget(id, views)
             }
         }
