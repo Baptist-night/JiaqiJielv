@@ -20,6 +20,12 @@ import java.time.ZoneId
 
 object ReminderScheduler {
     private const val CHANNEL = "task_reminders"
+
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return true
+        val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return alarm.canScheduleExactAlarms()
+    }
     fun schedule(context: Context, store: Store) {
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         // Cancel previous alarms generated for the next 24 hours, then rebuild a rolling schedule.
@@ -47,7 +53,11 @@ object ReminderScheduler {
                     val pi = PendingIntent.getBroadcast(context, id, intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                    if (canScheduleExact(context)) {
+                        alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                    } else {
+                        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
+                    }
                     ids.add(id)
                 }
             }
