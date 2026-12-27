@@ -25,7 +25,7 @@ class LogicTest {
         val days = setOf(today, today.minusDays(1), today.minusDays(2), today.minusDays(4))
         assertEquals(3, Logic.streak(days, today))
         // Today not checked in yet: streak still counts through yesterday.
-        assertEquals(3, Logic.streak(days - today, today))
+        assertEquals(2, Logic.streak(days - today, today))
         assertEquals(0, Logic.streak(emptySet(), today))
     }
 
