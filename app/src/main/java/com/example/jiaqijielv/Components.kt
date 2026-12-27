@@ -8,6 +8,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,7 +29,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -45,7 +49,8 @@ import java.util.UUID
 @Composable
 fun TaskCard(task: Task, log: LogEntry?, onToggle: () -> Unit, onEdit: () -> Unit, onRecord: () -> Unit) {
     val ctx = LocalContext.current
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = cardColor)) {
+    val cardAlpha by animateFloatAsState(if (log?.done == true) 0.72f else 1f, label = "cardAlpha")
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = cardColor), modifier = Modifier.alpha(cardAlpha)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(palette[task.color % palette.size]))
             Spacer(Modifier.width(12.dp))
@@ -67,7 +72,8 @@ fun TaskCard(task: Task, log: LogEntry?, onToggle: () -> Unit, onEdit: () -> Uni
             if (task.metric == "时长" || task.kind == "运动") {
                 IconButton(onClick = onRecord) { Icon(Icons.Default.EditNote, "记录实际情况", tint = Color(0xFF627FE0)) }
             }
-            Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() })
+            val checkScale by animateFloatAsState(if (log?.done == true) 1.15f else 1f, spring(dampingRatio = 0.45f), label = "check")
+            Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() }, modifier = Modifier.scale(checkScale))
         }
     }
 }
