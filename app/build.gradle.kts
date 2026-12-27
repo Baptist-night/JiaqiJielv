@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.jiaqijielv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 9
+        versionName = "1.5.1"
     }
 
     // Release signing is provided through environment variables in CI
