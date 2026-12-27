@@ -452,7 +452,9 @@ fun Onboarding(store: Store, onFinish: (String, String, String) -> Unit) {
     var name by remember { mutableStateOf("我的假期") }
     var from by remember { mutableStateOf(LocalDate.now().toString()) }
     var to by remember { mutableStateOf(LocalDate.now().plusMonths(1).toString()) }
-    val titles = listOf("创建假期计划", "选择日程项目", "安排你的一天", "隐私与提醒")
+    val titles = listOf("创建假期计划", "选择日程项目", "安排你的一天", "试一试 AI 总结")
+    var guideStep by remember { mutableIntStateOf(0) }
+    val guideCtx = LocalContext.current
     Column(Modifier.fillMaxSize().background(bg).padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text("假期节律", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = ink)
@@ -498,12 +500,55 @@ fun Onboarding(store: Store, onFinish: (String, String, String) -> Unit) {
                     }
                 }
                 3 -> {
-                    Text("日程、打卡和统计默认只保存在本机。你可以开启任务开始提醒；AI 总结仅在你主动点击分享时交给所选应用。", color = muted)
+                    Text("跟着点一遍，就知道每天怎么用。随时可点下方「开始使用」跳过。数据只保存在本机，AI 总结仅在你主动分享时交给所选应用，不需要账号或 API Key。", color = muted)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(4) { Box(Modifier.weight(1f).height(4.dp).clip(CircleShape)
+                            .background(if (it <= guideStep) Color(0xFF36A889) else Color(0xFFDDE2EF))) }
+                    }
                     Spacer(Modifier.height(14.dp))
                     Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("隐私说明", fontWeight = FontWeight.Bold)
-                            Text("不需要登录 AI 账号，不收集密码或 API Key；屏幕使用情况需要你在 Android 设置中单独授权。", color = muted)
+                            when (guideStep) {
+                                0 -> {
+                                    Text("第 1 步：今日打卡", fontWeight = FontWeight.Bold)
+                                    Text("进入 App 后在「今日」页点任务右侧的圆圈，即可标记完成。先点下面这个示例试试。", color = muted)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(onClick = { guideStep = 1 }) { Text("✓ 示例：完成一项任务") }
+                                }
+                                1 -> {
+                                    Text("第 2 步：打开 AI 总结", fontWeight = FontWeight.Bold)
+                                    Text("一天结束时，点底部「AI总结」页，那里会根据你的打卡生成一段可分享的总结文本。", color = muted)
+                                    Spacer(Modifier.height(10.dp))
+                                    Button(onClick = { guideStep = 2 }) { Text("去 AI 总结页看看") }
+                                }
+                                2 -> {
+                                    Text("第 3 步：分享给 AI 应用", fontWeight = FontWeight.Bold)
+                                    Text("点下面按钮会打开系统分享面板（和 App 内完全一样），选一个 AI 应用即可让它点评你的一天。现在用示例数据试一次，或跳过。", color = muted)
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            val sample = buildString {
+                                                appendLine("请根据以下假期日程数据，给我一段几十字的客观、友善短评，并给出3-5个关键词。不要编造数据。")
+                                                appendLine("计划：$name；日期：${LocalDate.now()}（示例）")
+                                                Store.defaults().take(4).forEach { appendLine("- ${it.title}：已完成；实际30分钟") }
+                                            }
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, "假期节律今日总结")
+                                                putExtra(Intent.EXTRA_TEXT, sample)
+                                            }
+                                            runCatching { guideCtx.startActivity(Intent.createChooser(intent, "分享今日摘要给 AI")) }
+                                            guideStep = 3
+                                        }) { Text("分享示例总结") }
+                                        OutlinedButton(onClick = { guideStep = 3 }) { Text("跳过这步") }
+                                    }
+                                }
+                                else -> {
+                                    Text("第 4 步：完成", fontWeight = FontWeight.Bold)
+                                    Text("就这么简单：白天打卡，晚上分享总结。点下方「开始使用」进入 App。", color = muted)
+                                }
+                            }
                         }
                     }
                 }
@@ -696,6 +741,30 @@ fun StatsScreen(tasks: List<Task>, logs: List<LogEntry>, date: LocalDate, store:
     }
     val study = minutesForKind("学习")
     val exercise = minutesForKind("运动")
+    val today = LocalDate.now()
+    fun doneCount(day: LocalDate): Int {
+        val ids = store.tasksFor(day).filter { it.enabled }.map { it.id }.toSet()
+        return logs.count { it.date == day.toString() && it.done && it.taskId in ids }
+    }
+    fun enabledCount(day: LocalDate) = store.tasksFor(day).count { it.enabled }
+    var streak = 0
+    var cursor = if (doneCount(today) > 0) today else today.minusDays(1)
+    while (streak < 365 && doneCount(cursor) > 0) { streak++; cursor = cursor.minusDays(1) }
+    val last4Weeks = (3 downTo 0).map { w ->
+        val monday = today.with(java.time.DayOfWeek.MONDAY).minusWeeks(w.toLong())
+        val days = (0..6).map { monday.plusDays(it.toLong()) }.filter { !it.isAfter(today) }
+        val d = days.sumOf { doneCount(it) }
+        val t = days.sumOf { enabledCount(it) }
+        Triple(monday, d, t)
+    }
+    val monthDays = (1..today.lengthOfMonth()).map { today.withDayOfMonth(it) }.filter { !it.isAfter(today) }
+    val monthDone = monthDays.sumOf { doneCount(it) }
+    val monthTotal = monthDays.sumOf { enabledCount(it) }
+    val monthMinutes = logs.filter { l ->
+        l.done && runCatching { LocalDate.parse(l.date) }.getOrNull()?.let {
+            it.year == today.year && it.month == today.month && !it.isAfter(today)
+        } == true
+    }.sumOf { it.actualMinutes }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("本周概览", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ink)
         Spacer(Modifier.height(12.dp))
@@ -719,6 +788,36 @@ fun StatsScreen(tasks: List<Task>, logs: List<LogEntry>, date: LocalDate, store:
                 LinearProgressIndicator(progress = { (count.toFloat()/max).coerceIn(0f,1f) },
                     modifier = Modifier.weight(1f).height(8.dp).clip(CircleShape))
                 Text("$count/$max", modifier = Modifier.width(48.dp), color = muted)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("坚持与趋势", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("连续打卡", "$streak 天", Modifier.weight(1f))
+            MetricCard("本月完成率", "${if (monthTotal == 0) 0 else monthDone * 100 / monthTotal}%", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MetricCard("本月打卡", "$monthDone 项", Modifier.weight(1f))
+            MetricCard("本月记录时长", "${monthMinutes / 60}小时${monthMinutes % 60}分", Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("近 4 周完成率", fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Bottom) {
+            last4Weeks.forEach { (monday, d, t) ->
+                val rate = if (t == 0) 0f else d.toFloat() / t
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom) {
+                    Text("${(rate * 100).toInt()}%", color = muted, fontSize = 11.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height((70 * rate).dp.coerceAtLeast(3.dp))
+                        .clip(RoundedCornerShape(6.dp)).background(Color(0xFF627FE0)))
+                    Spacer(Modifier.height(4.dp))
+                    Text("${monday.monthValue}/${monday.dayOfMonth}周", color = muted, fontSize = 11.sp)
+                }
             }
         }
         Spacer(Modifier.height(18.dp))
