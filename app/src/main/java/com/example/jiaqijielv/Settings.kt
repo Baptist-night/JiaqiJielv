@@ -52,8 +52,8 @@ fun ApplyRangeDialog(selected: LocalDate, onDismiss: () -> Unit, onApply: (Local
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.ui_025))
-                OutlinedTextField(from, { from = it }, label = { Text(stringResource(R.string.ui_026)) })
-                OutlinedTextField(to, { to = it }, label = { Text(stringResource(R.string.ui_027)) })
+                PickerField(stringResource(R.string.ui_026), from, isDate = true) { from = it }
+                PickerField(stringResource(R.string.ui_027), to, isDate = true) { to = it }
             }
         },
         confirmButton = { Button(onClick = {
@@ -93,8 +93,8 @@ fun TaskEditor(initial: Task?, onDismiss: () -> Unit, onSave: (Task) -> Unit, on
             Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.ui_030)) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.ui_031)) }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.ui_032)) }, modifier = Modifier.weight(1f), singleLine = true)
+                    PickerField(stringResource(R.string.ui_031), start, Modifier.weight(1f), isDate = false) { start = it }
+                    PickerField(stringResource(R.string.ui_032), end, Modifier.weight(1f), isDate = false) { end = it }
                 }
                 if (error.isNotBlank()) Text(error, color = Color.Red, fontSize = 12.sp)
                 Text(stringResource(R.string.ui_033))
@@ -250,8 +250,8 @@ fun PlanSettings(store: Store, themeMode: String, onThemeMode: (String) -> Unit,
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ui_048)) })
-                OutlinedTextField(from, { from = it }, label = { Text(stringResource(R.string.ui_026)) })
-                OutlinedTextField(to, { to = it }, label = { Text(stringResource(R.string.ui_027)) })
+                PickerField(stringResource(R.string.ui_026), from, isDate = true) { from = it }
+                PickerField(stringResource(R.string.ui_027), to, isDate = true) { to = it }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
