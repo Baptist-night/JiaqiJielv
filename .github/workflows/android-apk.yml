@@ -44,6 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s%s%s%s' "$KEYSTORE_BASE64_1" "$KEYSTORE_BASE64_2" "$KEYSTORE_BASE64_3" "$KEYSTORE_BASE64_4" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+      - name: Lint and unit tests
+        run: gradle --no-daemon --stacktrace lintDebug testDebugUnitTest
       - name: Build signed release APK
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
