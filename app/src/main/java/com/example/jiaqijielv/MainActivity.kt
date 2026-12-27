@@ -42,6 +42,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
 
 private val palette = listOf(
     Color(0xFF6688E8), Color(0xFF36A889), Color(0xFFF0A44B),
@@ -233,9 +236,35 @@ class Store(context: Context) {
     }
 }
 
+object CrashLog {
+    private const val MAX_BYTES = 50 * 1024
+    fun file(context: Context) = File(context.filesDir, "crash.log")
+    fun exists(context: Context) = file(context).let { it.exists() && it.length() > 0 }
+    fun read(context: Context): String = runCatching { file(context).readText() }.getOrDefault("")
+    fun clear(context: Context) { runCatching { file(context).delete() } }
+    fun install(context: Context) {
+        val appContext = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
+                val entry = "\n=== " + java.time.LocalDateTime.now() + " thread=" + thread.name + " ===\n" + trace
+                val f = file(appContext)
+                val old = if (f.exists()) f.readText() else ""
+                var combined = old + entry
+                if (combined.length > MAX_BYTES) combined = combined.takeLast(MAX_BYTES)
+                f.writeText(combined)
+            }
+            if (previous != null) previous.uncaughtException(thread, error)
+            else { android.os.Process.killProcess(android.os.Process.myPid()); System.exit(1) }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         val store = Store(this)
         ReminderScheduler.schedule(this, store)
         RhythmWidget.updateAll(this, store)
@@ -978,6 +1007,15 @@ fun PlanSettings(store: Store, onClose: () -> Unit, onReset: () -> Unit, onImpor
     var importText by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf("") }
     val ctx = LocalContext.current
+    var exactGranted by remember { mutableStateOf(ReminderScheduler.canScheduleExact(ctx)) }
+    var hasCrashLog by remember { mutableStateOf(CrashLog.exists(ctx)) }
+    val versionLabel = remember {
+        runCatching {
+            val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+            "版本 " + (info.versionName ?: "?") + " (" + code + ")"
+        }.getOrDefault("版本未知")
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("假期设置") },
@@ -1011,6 +1049,44 @@ fun PlanSettings(store: Store, onClose: () -> Unit, onReset: () -> Unit, onImpor
                         ctx.startActivity(Intent.createChooser(intent, "导出假期节律数据"))
                     }) { Text("导出备份") }
                     OutlinedButton(onClick = { importError = ""; showImport = true }) { Text("导入备份") }
+                }
+                if (reminders && !exactGranted) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("精确提醒未授权，提醒可能被系统延迟。", color = muted, fontSize = 12.sp)
+                    OutlinedButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:" + ctx.packageName)))
+                            }
+                        }
+                        exactGranted = ReminderScheduler.canScheduleExact(ctx)
+                    }) { Text("去授权精确提醒") }
+                }
+                if (hasCrashLog) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("检测到上次运行的崩溃记录，可分享给开发者排查。", color = muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "假期节律崩溃日志")
+                                putExtra(Intent.EXTRA_TEXT, CrashLog.read(ctx))
+                            }
+                            ctx.startActivity(Intent.createChooser(intent, "分享崩溃日志"))
+                        }) { Text("分享崩溃日志") }
+                        OutlinedButton(onClick = { CrashLog.clear(ctx); hasCrashLog = false }) { Text("清除") }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(versionLabel, color = muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/Baptist-night/JiaqiJielv/releases")))
+                        }
+                    }) { Text("检查更新") }
                 }
                 TextButton(onClick = onReset) { Text("恢复默认日程（会清除打卡记录）", color = Color.Red) }
             }
