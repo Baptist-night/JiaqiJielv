@@ -86,7 +86,7 @@ private fun two(v: Int) = v.toString().padStart(2, '0')
 fun TimeWheelDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     val parts = initial.split(":").mapNotNull { it.toIntOrNull() }
     var hour by remember { mutableIntStateOf(parts.getOrElse(0) { 8 }.coerceIn(0, 23)) }
-    var minute by remember { mutableIntStateOf(parts.getOrElse(1) { 0 }.coerceIn(0, 59)) }
+    var minute by remember { mutableIntStateOf((parts.getOrElse(1) { 0 }.coerceIn(0, 59) + 2) / 5 * 5 % 60) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("选择时间") },
@@ -94,7 +94,7 @@ fun TimeWheelDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WheelColumn((0..23).map(::two), hour, { hour = it }, Modifier.weight(1f))
                 Text(":", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ink)
-                WheelColumn((0..59).map(::two), minute, { minute = it }, Modifier.weight(1f))
+                WheelColumn((0..55 step 5).map(::two), minute / 5, { minute = it * 5 }, Modifier.weight(1f))
             }
         },
         confirmButton = {
