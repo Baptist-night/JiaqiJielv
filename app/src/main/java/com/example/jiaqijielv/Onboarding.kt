@@ -68,9 +68,9 @@ fun Onboarding(store: Store, onFinish: (String, String, String) -> Unit) {
                 0 -> {
                     OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ui_003)) }, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(from, { from = it }, label = { Text(stringResource(R.string.ui_004)) }, modifier = Modifier.fillMaxWidth())
+                    PickerField(stringResource(R.string.ui_004), from, Modifier.fillMaxWidth(), isDate = true) { from = it }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(to, { to = it }, label = { Text(stringResource(R.string.ui_005)) }, modifier = Modifier.fillMaxWidth())
+                    PickerField(stringResource(R.string.ui_005), to, Modifier.fillMaxWidth(), isDate = true) { to = it }
                     Text(stringResource(R.string.ui_071), color = muted, fontSize = 12.sp)
                 }
                 1 -> {
