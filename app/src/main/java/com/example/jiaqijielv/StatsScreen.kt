@@ -77,7 +77,8 @@ fun StatsScreen(tasks: List<Task>, logs: List<LogEntry>, date: LocalDate, store:
         val t = days.sumOf { enabledCount(it) }
         Triple(monday, d, t)
     }
-    val monthDays = (1..today.lengthOfMonth()).map { today.withDayOfMonth(it) }.filter { !it.isAfter(today) }
+    val planFrom = runCatching { LocalDate.parse(store.from()) }.getOrElse { today }
+    val monthDays = (1..today.lengthOfMonth()).map { today.withDayOfMonth(it) }.filter { !it.isAfter(today) && !it.isBefore(planFrom) }
     val monthDone = monthDays.sumOf { doneCount(it) }
     val monthTotal = monthDays.sumOf { enabledCount(it) }
     val monthMinutes = logs.filter { l ->
