@@ -264,6 +264,12 @@ fun PlanSettings(store: Store, themeMode: String, onThemeMode: (String) -> Unit,
                             ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                             (ctx as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001)
                         }
+                        if (enabled && Build.VERSION.SDK_INT >= 31 && !ReminderScheduler.canScheduleExact(ctx)) {
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    Uri.parse("package:" + ctx.packageName)))
+                            }
+                        }
                     })
                 }
                 Text(stringResource(R.string.ui_113), color = muted, fontSize = 12.sp)
