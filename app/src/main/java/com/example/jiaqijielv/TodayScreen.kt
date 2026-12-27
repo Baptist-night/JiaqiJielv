@@ -49,7 +49,8 @@ fun TodayScreen(
 ) {
     val active = tasks.filter { it.enabled }
     val done = active.count { recordFor(it, date)?.done == true }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF627FE0))) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
                 Text(stringResource(R.string.ui_085), color = Color.White.copy(alpha=.85f))
@@ -68,8 +69,11 @@ fun TodayScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
             items(active, key = { it.id }) { task ->
                 val log = recordFor(task, date)
-                TaskCard(task, log, onToggle = { onToggle(task) }, onEdit = { onEdit(task) }, onRecord = { onRecord(task) })
+                Box(Modifier.animateItem()) {
+                    TaskCard(task, log, onToggle = { onToggle(task) }, onEdit = { onEdit(task) }, onRecord = { onRecord(task) })
+                }
             }
         }
     }
+}
 }
