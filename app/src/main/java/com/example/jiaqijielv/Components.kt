@@ -50,30 +50,65 @@ import java.util.UUID
 fun TaskCard(task: Task, log: LogEntry?, onToggle: () -> Unit, onEdit: () -> Unit, onRecord: () -> Unit) {
     val ctx = LocalContext.current
     val cardAlpha by animateFloatAsState(if (log?.done == true) 0.72f else 1f, label = "cardAlpha")
-    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = cardColor), modifier = Modifier.alpha(cardAlpha)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(palette[task.color % palette.size]))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(task.title, fontWeight = FontWeight.SemiBold, color = ink)
-                Text(if(task.kind == "时间点") task.start else "${task.start} – ${task.end}  ·  ${task.kind}",
-                    fontSize = 12.sp, color = muted)
-                Text(task.category, fontSize = 10.sp, color = primaryBlue,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .background(primaryBlue.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 1.dp))
-                if (log?.done == true && log.actualMinutes > 0)
-                    Text(stringResource(R.string.ui_122, log.actualMinutes), fontSize = 11.sp, color = Color(0xFF36A889))
+    val appInfo = remember(task.appPackage) {
+        if (task.appPackage.isBlank()) null else runCatching {
+            val pm = ctx.packageManager
+            val info = pm.getApplicationInfo(task.appPackage, 0)
+            pm.getApplicationLabel(info).toString() to pm.getApplicationIcon(info)
+        }.getOrNull()
+    }
+    fun launchApp() {
+        val launch = ctx.packageManager.getLaunchIntentForPackage(task.appPackage)
+        if (launch != null) ctx.startActivity(launch)
+        else android.widget.Toast.makeText(ctx, "关联应用未安装或无法打开", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = cardColor),
+        modifier = Modifier.alpha(cardAlpha).then(
+            if (task.appPackage.isNotBlank()) Modifier.clickable { launchApp() } else Modifier)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(palette[task.color % palette.size]))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(task.title, fontWeight = FontWeight.SemiBold, color = ink)
+                    Text(if(task.kind == "时间点") task.start else "${task.start} – ${task.end}  ·  ${task.kind}",
+                        fontSize = 12.sp, color = muted)
+                    Text(task.category, fontSize = 10.sp, color = primaryBlue,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                            .background(primaryBlue.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 1.dp))
+                    if (log?.done == true && log.actualMinutes > 0)
+                        Text(stringResource(R.string.ui_122, log.actualMinutes), fontSize = 11.sp, color = Color(0xFF36A889))
+                }
+                val checkScale by animateFloatAsState(if (log?.done == true) 1.15f else 1f, spring(dampingRatio = 0.45f), label = "check")
+                Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() }, modifier = Modifier.scale(checkScale))
             }
-            if (task.appPackage.isNotBlank()) IconButton(onClick = {
-                val launch = ctx.packageManager.getLaunchIntentForPackage(task.appPackage)
-                if (launch != null) ctx.startActivity(launch)
-            }) { Icon(Icons.Default.OpenInNew, "打开关联应用", tint = Color(0xFF627FE0)) }
-            IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "编辑", tint = muted) }
-            if (task.metric == "时长" || task.kind == "运动") {
-                IconButton(onClick = onRecord) { Icon(Icons.Default.EditNote, "记录实际情况", tint = Color(0xFF627FE0)) }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (task.appPackage.isNotBlank()) {
+                    Button(onClick = { launchApp() }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                        if (appInfo != null) {
+                            androidx.compose.ui.viewinterop.AndroidView(
+                                factory = { c -> android.widget.ImageView(c).apply { setImageDrawable(appInfo.second) } },
+                                modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(if (appInfo != null) "打开 ${appInfo.first}" else "打开关联应用", fontSize = 13.sp)
+                    }
+                }
+                if (task.metric == "时长" || task.kind == "运动") {
+                    OutlinedButton(onClick = onRecord, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                        Icon(Icons.Default.Timer, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("记录时长", fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                    Icon(Icons.Default.Edit, null, Modifier.size(16.dp), tint = muted)
+                    Spacer(Modifier.width(4.dp))
+                    Text("编辑", fontSize = 13.sp, color = muted)
+                }
             }
-            val checkScale by animateFloatAsState(if (log?.done == true) 1.15f else 1f, spring(dampingRatio = 0.45f), label = "check")
-            Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() }, modifier = Modifier.scale(checkScale))
         }
     }
 }
