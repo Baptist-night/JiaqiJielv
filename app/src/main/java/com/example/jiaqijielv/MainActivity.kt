@@ -8,6 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -33,16 +35,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun RhythmApp(store: Store) {
     val context = LocalContext.current
-    var tasks by remember { mutableStateOf(store.tasksFor(LocalDate.now()).toMutableList()) }
+    var selectedDate by rememberSaveable(stateSaver = Saver<LocalDate, String>(save = { it.toString() }, restore = { LocalDate.parse(it) })) { mutableStateOf(LocalDate.now()) }
+    var tasks by remember { mutableStateOf(store.tasksFor(selectedDate).toMutableList()) }
     var logs by remember { mutableStateOf(store.logs()) }
     var onboarded by remember { mutableStateOf(store.onboarded()) }
-    var tab by remember { mutableIntStateOf(0) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Task?>(null) }
     var showPlan by remember { mutableStateOf(false) }
     var showRecord by remember { mutableStateOf<Task?>(null) }
-    var weekOffset by remember { mutableIntStateOf(0) }
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var showApplyRange by remember { mutableStateOf(false) }
     var showWeekTemplates by remember { mutableStateOf(false) }
     var themeMode by remember { mutableStateOf(store.themeMode()) }
