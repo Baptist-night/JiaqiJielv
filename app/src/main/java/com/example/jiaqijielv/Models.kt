@@ -32,8 +32,30 @@ data class LogEntry(
     val taskId: String,
     val done: Boolean,
     val actualMinutes: Int = 0,
-    val note: String = ""
+    val note: String = "",
+    /** Local check-in time "HH:mm"; empty for records saved before v1.5.5. */
+    val checkedAt: String = ""
 )
+
+object LogCodec {
+    fun encode(logs: List<LogEntry>): String {
+        val arr = JSONArray()
+        logs.forEach { l ->
+            arr.put(JSONObject().put("date", l.date).put("taskId", l.taskId)
+                .put("done", l.done).put("actualMinutes", l.actualMinutes)
+                .put("note", l.note).put("checkedAt", l.checkedAt))
+        }
+        return arr.toString()
+    }
+    fun decode(raw: String): MutableList<LogEntry> {
+        val arr = JSONArray(raw)
+        return MutableList(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            LogEntry(o.getString("date"), o.getString("taskId"), o.getBoolean("done"),
+                o.optInt("actualMinutes"), o.optString("note"), o.optString("checkedAt", ""))
+        }
+    }
+}
 
 /** Infer a category for tasks stored before the category field existed. */
 fun inferCategory(kind: String): String = when (kind) {
@@ -126,6 +148,28 @@ object Logic {
             }
         }
         return missed.entries.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key
+    }
+
+    private val timePattern = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
+
+    /** Toggle a check-in, stamping the specific local time when checking in. */
+    fun toggleLog(old: LogEntry?, date: LocalDate, task: Task, now: LocalTime): LogEntry {
+        val done = !(old?.done ?: false)
+        return LogEntry(date.toString(), task.id, done,
+            old?.actualMinutes ?: task.minutes(), old?.note ?: "",
+            if (done) now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) else "")
+    }
+
+    /** Record duration as done, keeping the original check-in time if there is one. */
+    fun recordLog(old: LogEntry?, date: LocalDate, task: Task, minutes: Int, note: String, now: LocalTime): LogEntry =
+        LogEntry(date.toString(), task.id, true, minutes, note,
+            old?.checkedAt?.takeIf { timePattern.matches(it) }
+                ?: now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+
+    /** "已打卡 07:03" for checked items, plain "已打卡" for pre-v1.5.5 records, null if unchecked. */
+    fun checkedLabel(log: LogEntry?): String? {
+        if (log?.done != true) return null
+        return if (timePattern.matches(log.checkedAt)) "已打卡 ${log.checkedAt}" else "已打卡"
     }
 
     fun validateBackup(app: String, version: Int, keys: Set<String>): Boolean {

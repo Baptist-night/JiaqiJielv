@@ -106,20 +106,10 @@ class Store(context: Context) {
     }
     fun logs(): MutableList<LogEntry> {
         val raw = prefs.getString("logs", "[]") ?: "[]"
-        return try {
-            val a = JSONArray(raw)
-            MutableList(a.length()) { i ->
-                val o = a.getJSONObject(i)
-                LogEntry(o.getString("date"), o.getString("taskId"), o.getBoolean("done"),
-                    o.optInt("actualMinutes"), o.optString("note"))
-            }
-        } catch (_: Exception) { mutableListOf() }
+        return try { LogCodec.decode(raw) } catch (_: Exception) { mutableListOf() }
     }
     fun saveLogs(logs: List<LogEntry>) {
-        val a = JSONArray()
-        logs.forEach { l -> a.put(JSONObject().put("date", l.date).put("taskId", l.taskId)
-            .put("done", l.done).put("actualMinutes", l.actualMinutes).put("note", l.note)) }
-        prefs.edit().putString("logs", a.toString()).apply()
+        prefs.edit().putString("logs", LogCodec.encode(logs)).apply()
     }
     companion object {
         fun defaults() = listOf(

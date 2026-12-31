@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -70,17 +71,32 @@ fun TaskCard(task: Task, log: LogEntry?, onToggle: () -> Unit, onEdit: () -> Uni
                 Box(Modifier.width(5.dp).height(52.dp).clip(CircleShape).background(palette[task.color % palette.size]))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(task.title, fontWeight = FontWeight.SemiBold, color = ink)
+                    val done = log?.done == true
+                    Text(task.title, fontWeight = FontWeight.SemiBold,
+                        color = if (done) muted else ink,
+                        textDecoration = if (done) TextDecoration.LineThrough else null)
                     Text(if(task.kind == "时间点") task.start else "${task.start} – ${task.end}  ·  ${task.kind}",
                         fontSize = 12.sp, color = muted)
                     Text(task.category, fontSize = 10.sp, color = primaryBlue,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
                             .background(primaryBlue.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 1.dp))
-                    if (log?.done == true && log.actualMinutes > 0)
-                        Text(stringResource(R.string.ui_122, log.actualMinutes), fontSize = 11.sp, color = Color(0xFF36A889))
+                    Logic.checkedLabel(log)?.let { label ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CheckCircle, null, Modifier.size(14.dp), tint = Color(0xFF36A889))
+                            Spacer(Modifier.width(4.dp))
+                            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF36A889))
+                            if (log != null && log.actualMinutes > 0)
+                                Text(" · " + stringResource(R.string.ui_122, log.actualMinutes),
+                                    fontSize = 11.sp, color = Color(0xFF36A889))
+                        }
+                    }
                 }
                 val checkScale by animateFloatAsState(if (log?.done == true) 1.15f else 1f, spring(dampingRatio = 0.45f), label = "check")
-                Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() }, modifier = Modifier.scale(checkScale))
+                Checkbox(checked = log?.done == true, onCheckedChange = { onToggle() },
+                    modifier = Modifier.scale(checkScale),
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = Color(0xFF36A889), checkmarkColor = Color.White,
+                        uncheckedColor = muted))
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

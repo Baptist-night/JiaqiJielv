@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -47,6 +48,7 @@ fun ScheduleScreen(
     tasks: List<Task>, selected: LocalDate, weekOffset: Int,
     onDate: (LocalDate) -> Unit, onWeek: (Int) -> Unit, onEdit: (Task) -> Unit,
     daySummary: (LocalDate) -> Pair<Int, Int>,
+    recordFor: (Task, LocalDate) -> LogEntry?,
     onMove: (Task, Int) -> Unit, onApplyRange: () -> Unit, onWeekTemplates: () -> Unit,
     onDefaultTemplate: () -> Unit
 ) {
@@ -112,9 +114,26 @@ fun ScheduleScreen(
                         Box(Modifier.width(4.dp).height(38.dp).clip(CircleShape).background(palette[t.color % palette.size]))
                         Spacer(Modifier.width(12.dp))
                         Column {
+                            val log = if (t.enabled) recordFor(t, selected) else null
+                            val done = log?.done == true
                             Text(t.title + if (t.enabled) "" else "（未启用）", fontWeight = FontWeight.SemiBold,
-                                color = if (t.enabled) ink else muted)
+                                color = if (t.enabled && !done) ink else muted,
+                                textDecoration = if (done) TextDecoration.LineThrough else null)
                             Text(if(t.start == t.end) "${t.kind} · ${t.category}" else "${t.end} · ${t.kind} · ${t.category}", fontSize = 12.sp, color = muted)
+                            if (t.enabled) {
+                                val label = Logic.checkedLabel(log)
+                                if (label != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.CheckCircle, null, Modifier.size(14.dp), tint = Color(0xFF36A889))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF36A889))
+                                        if (log != null && log.actualMinutes > 0)
+                                            Text(" · 记录 ${log.actualMinutes} 分钟", fontSize = 11.sp, color = Color(0xFF36A889))
+                                    }
+                                } else {
+                                    Text("未打卡", fontSize = 12.sp, color = muted)
+                                }
+                            }
                         }
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { onMove(t, -1) }) { Icon(Icons.Default.KeyboardArrowUp, "上移", tint = muted) }

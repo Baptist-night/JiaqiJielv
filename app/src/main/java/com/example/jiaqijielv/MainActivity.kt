@@ -123,8 +123,7 @@ fun RhythmApp(store: Store) {
                             onToggle = { task ->
                                 val old = recordFor(task)
                                 val next = logs.filterNot { it.date == selectedDate.toString() && it.taskId == task.id }.toMutableList()
-                                next.add(LogEntry(selectedDate.toString(), task.id, !(old?.done ?: false),
-                                    old?.actualMinutes ?: task.minutes(), old?.note ?: ""))
+                                next.add(Logic.toggleLog(old, selectedDate, task, java.time.LocalTime.now()))
                                 persistLogs(next)
                             },
                             onEdit = { editing = it; showEditor = true },
@@ -150,6 +149,7 @@ fun RhythmApp(store: Store) {
                                     val item = list.removeAt(index); list.add(target, item); persistTasks(list)
                                 }
                             },
+                            recordFor = ::recordFor,
                             onApplyRange = { showApplyRange = true },
                             onWeekTemplates = { showWeekTemplates = true },
                             onDefaultTemplate = { persistTasks(Store.defaults()) }
@@ -181,7 +181,7 @@ fun RhythmApp(store: Store) {
     showRecord?.let { task ->
         RecordDialog(task, recordFor(task), onClose = { showRecord = null }, onSave = { minutes, note ->
             val next = logs.filterNot { it.date == selectedDate.toString() && it.taskId == task.id }.toMutableList()
-            next.add(LogEntry(selectedDate.toString(), task.id, true, minutes, note))
+            next.add(Logic.recordLog(recordFor(task), selectedDate, task, minutes, note, java.time.LocalTime.now()))
             persistLogs(next); showRecord = null
         })
     }

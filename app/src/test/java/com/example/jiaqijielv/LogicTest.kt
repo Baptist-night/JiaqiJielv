@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 class LogicTest {
     private val today: LocalDate = LocalDate.of(2026, 12, 27)
@@ -76,6 +77,44 @@ class LogicTest {
         assertFalse(Logic.validateBackup("Other", 1, setOf("tasks")))
         assertFalse(Logic.validateBackup("JiaqiJielv", 2, setOf("tasks")))
         assertFalse(Logic.validateBackup("JiaqiJielv", 1, setOf("tasks", "evil_key")))
+    }
+
+    @Test
+    fun toggleLogStampsAndClearsCheckedAt() {
+        val task = Task(id = "t", title = "起床", start = "07:00", end = "07:00")
+        val checked = Logic.toggleLog(null, today, task, LocalTime.of(7, 3))
+        assertTrue(checked.done)
+        assertEquals("07:03", checked.checkedAt)
+        assertEquals("已打卡 07:03", Logic.checkedLabel(checked))
+        val unchecked = Logic.toggleLog(checked, today, task, LocalTime.of(7, 5))
+        assertFalse(unchecked.done)
+        assertEquals("", unchecked.checkedAt)
+        assertNull(Logic.checkedLabel(unchecked))
+        assertNull(Logic.checkedLabel(null))
+    }
+
+    @Test
+    fun recordLogKeepsOriginalCheckedAtAndOldRecordsHaveNoTime() {
+        val task = Task(id = "t", title = "晨间运动", start = "07:10", end = "07:40")
+        val old = LogEntry(today.toString(), "t", done = true, actualMinutes = 30, checkedAt = "07:41")
+        val edited = Logic.recordLog(old, today, task, 35, "", LocalTime.of(9, 0))
+        assertEquals("07:41", edited.checkedAt)
+        assertEquals(35, edited.actualMinutes)
+        // Pre-v1.5.5 record without checkedAt: label has no invented time.
+        val legacy = LogEntry(today.toString(), "t", done = true, actualMinutes = 30)
+        assertEquals("已打卡", Logic.checkedLabel(legacy))
+        val stamped = Logic.recordLog(legacy, today, task, 30, "", LocalTime.of(8, 2))
+        assertEquals("08:02", stamped.checkedAt)
+    }
+
+    @Test
+    fun logCodecRoundTripsCheckedAtAndDefaultsOldData() {
+        val log = LogEntry(today.toString(), "t", done = true, actualMinutes = 30, checkedAt = "07:41")
+        assertEquals(log, LogCodec.decode(LogCodec.encode(listOf(log)))[0])
+        val old = """[{"date":"2026-12-27","taskId":"t","done":true,"actualMinutes":30,"note":""}]"""
+        val decoded = LogCodec.decode(old)[0]
+        assertTrue(decoded.done)
+        assertEquals("", decoded.checkedAt)
     }
 
     @Test
