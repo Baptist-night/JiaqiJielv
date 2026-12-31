@@ -14,6 +14,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -60,37 +63,30 @@ fun ScheduleScreen(
                 modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
             IconButton(onClick = { onWeek(1) }) { Icon(Icons.Default.ChevronRight, null) }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            (0..6).forEach { i ->
-                val d = monday.plusDays(i.toLong())
-                Surface(
-                    onClick = { onDate(d) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (d == selected) Color(0xFF627FE0) else cardColor
-                ) {
-                    Column(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(listOf("一","二","三","四","五","六","日")[i], color = if(d==selected) Color.White else muted)
-                        Text("${d.dayOfMonth}", color = if(d==selected) Color.White else ink, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             (0..6).forEach { i ->
-                val day = monday.plusDays(i.toLong())
-                val summary = daySummary(day)
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(cardColor)
-                    .clickable { onDate(day) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(listOf("一","二","三","四","五","六","日")[i], fontSize = 10.sp, color = muted)
-                    Text("${summary.first}/${summary.second}", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                        color = if (day == selected) Color(0xFF627FE0) else ink)
-                    LinearProgressIndicator(progress = { if(summary.second == 0) 0f else (summary.first.toFloat()/summary.second).coerceIn(0f,1f) },
-                        modifier = Modifier.padding(horizontal = 5.dp).fillMaxWidth().height(4.dp).clip(CircleShape))
+                val d = monday.plusDays(i.toLong())
+                val summary = daySummary(d)
+                val sel = d == selected
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (sel) Color(0xFF627FE0) else cardColor)
+                    .clickable { onDate(d) }.padding(vertical = 6.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(listOf("一","二","三","四","五","六","日")[i], fontSize = 10.sp,
+                        color = if (sel) Color.White.copy(alpha = 0.85f) else muted)
+                    Text("${d.dayOfMonth}", fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = if (sel) Color.White else ink)
+                    Text("${summary.first}/${summary.second}", fontSize = 10.sp,
+                        color = if (sel) Color.White.copy(alpha = 0.9f) else muted)
+                    LinearProgressIndicator(
+                        progress = { if (summary.second == 0) 0f else (summary.first.toFloat()/summary.second).coerceIn(0f,1f) },
+                        modifier = Modifier.padding(top = 3.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
+                        color = if (sel) Color.White else Color(0xFF627FE0),
+                        trackColor = if (sel) Color.White.copy(alpha = 0.35f) else Color(0xFF627FE0).copy(alpha = 0.18f))
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.ui_087), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = onWeekTemplates) { Text(stringResource(R.string.ui_014)) }
@@ -105,8 +101,11 @@ fun ScheduleScreen(
             }
         }
         if (conflicts) Text(stringResource(R.string.ui_088), color = Color(0xFFB66A25), fontSize = 12.sp)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
-            items(tasks, key = { it.id }) { t ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val columns = if (maxWidth > 700.dp) 2 else 1
+        LazyVerticalGrid(columns = GridCells.Fixed(columns), verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+            gridItems(tasks, key = { it.id }) { t ->
                 var dragDistance by remember(t.id) { mutableFloatStateOf(0f) }
                 Card(onClick = { onEdit(t) }, colors = CardDefaults.cardColors(containerColor = cardColor)) {
                     Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,3 +152,4 @@ fun ScheduleScreen(
         }
     }
 }
+        }
